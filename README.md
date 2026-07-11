@@ -6,7 +6,7 @@ and it gets intelligently mapped into GrowEasy's fixed CRM schema using an LLM.
 
 - **Frontend:** Next.js 14 (App Router) + TypeScript + Tailwind CSS
 - **Backend:** Node.js + Express + TypeScript
-- **AI:** OpenAI `gpt-4o-mini` (swappable for Gemini/Claude — see below)
+
 
 ```
 groweasy-csv-importer/
@@ -63,64 +63,3 @@ Runs on `http://localhost:3000`.
 
 Open it, drag in a CSV, preview it, confirm, and you'll see the AI-mapped CRM
 records plus any skipped rows with reasons.
-
-
-## 3. Free hosting (no cost)
-
-**Backend → Render (free tier)**
-
-1. Push this repo to GitHub.
-2. Go to [render.com](https://render.com) → New → Web Service → connect your
-   repo, root directory `backend`.
-3. Build command: `npm install && npm run build`
-   Start command: `npm start`
-4. Add environment variables: `OPENAI_API_KEY`, `OPENAI_MODEL` (optional),
-   `CORS_ORIGIN` = your Vercel frontend URL (set this after step below, or use
-   `*` initially).
-5. Deploy. Render gives you a URL like `https://groweasy-backend.onrender.com`.
-   (Free tier spins down after inactivity — first request after idle takes a
-   few seconds to wake up.)
-
-Alternatives with similarly generous free tiers: **Railway**, **Fly.io**, or
-Render's Docker deploy using the included `backend/Dockerfile`.
-
-**Frontend → Vercel (free tier)**
-
-1. Go to [vercel.com](https://vercel.com) → New Project → import the same
-   repo, root directory `frontend`.
-2. Add environment variable `NEXT_PUBLIC_API_URL` = your Render backend URL
-   from above (e.g. `https://groweasy-backend.onrender.com`).
-3. Deploy. Vercel gives you a URL like
-   `https://groweasy-csv-importer.vercel.app`.
-4. Go back to Render and set `CORS_ORIGIN` to this exact Vercel URL, then
-   redeploy the backend so CORS is locked down properly.
-
-That's it — both are on free tiers, no credit card required for either.
-
-## 4. CRM field mapping rules implemented
-
-All rules from the assignment are encoded in the system prompt
-(`aiExtraction.ts`) and double-checked in code (`sanitizeRecord`):
-
-- `crm_status` is forced to one of `GOOD_LEAD_FOLLOW_UP`, `DID_NOT_CONNECT`,
-  `BAD_LEAD`, `SALE_DONE`, or `""` — any other value the model returns is
-  discarded server-side, never passed through.
-- `data_source` is forced to one of the 5 allowed values or `""`, same
-  server-side safety net.
-- `created_at` is requested in a JS-`Date`-parseable format.
-- Extra emails/phone numbers beyond the first are appended into `crm_note`
-  rather than dropped.
-- Rows with neither an email nor a mobile number are skipped and reported
-  back with a reason, never silently dropped.
-- Newlines inside `crm_note` / `description` are escaped so the eventual CSV
-  export stays valid.
-
-## 5. Notes on production readiness / trade-offs
-
-- Batching + limited concurrency + retries keep large files from timing out
-  or hammering the AI API, and one bad batch doesn't fail the whole import.
-- The app is intentionally stateless (no DB) — nothing about the assignment
-  required persistence, and it keeps the deploy free/simple. Records live in
-  the response and can be exported/copied from the result table.
-- File size is capped at 15MB server-side and CSV-only server-side (multer
-  `fileFilter`).
